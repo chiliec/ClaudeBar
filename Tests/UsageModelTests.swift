@@ -523,4 +523,12 @@ struct UsageModelTests {
         #expect(usage.sevenDay.lockedReason == nil)
         #expect(usage.additionalWindows.first { $0.key == "sevenDayOpus" }?.lockedReason == "limit_reached")
     }
+
+    @Test func malformedSeverityDoesNotDropTheLimits() throws {
+        // A reshaped `severity` must cost only the colour, never the model rows.
+        let usage = try decode(Self.ultraJSON().replacingOccurrences(of: #""severity": "normal""#, with: #""severity": 2"#))
+        let fable = try #require(usage.additionalWindows.first { $0.key == "sevenDayFable" })
+        #expect(fable.usedPercentOfWeekly == 19)
+        #expect(usage.headlineSeverity == nil)
+    }
 }

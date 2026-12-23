@@ -15,7 +15,7 @@ public struct UsageResponse: Codable {
     /// Other), from `seven_day_breakdown.rows`. Empty when the API omits it.
     public let sevenDayBreakdown: [BreakdownRow]
     /// The server's own verdict (`normal` / `warning` / `critical`) on the limit
-    /// behind the window the ring and headline bar show. `nil` when not sent.
+    /// behind the window the panel's headline bar shows. `nil` when not sent.
     public let headlineSeverity: String?
 
     /// Backward-compatible typed accessors. The per-model windows now live in
@@ -87,7 +87,7 @@ public struct UsageResponse: Codable {
         // a hardcoded codename guess.
         let limits = (try? container.decode([UsageLimit].self, forKey: DynamicCodingKey("limits"))) ?? []
         // Matched by kind, not `is_active`: on Ultra the active limit is the
-        // model-scoped one, which is not the window the ring shows.
+        // model-scoped one, which is not the window the headline bar shows.
         let headlineKind = fiveHour != nil ? "session" : "weekly_all"
         self.headlineSeverity = limits.first { $0.kind == headlineKind }?.severity
         // `weekly_scoped_shares[].limit_index` indexes the `limits` array as sent.
@@ -125,7 +125,7 @@ public struct UsageResponse: Codable {
         case fiveHour, sevenDay, extraUsage, additionalWindows, sevenDayBreakdown, headlineSeverity
     }
 
-    /// Colour for the menu bar ring and the panel's headline bar.
+    /// Colour for the panel's headline bar.
     public var headlineColor: UsageColor {
         .forSeverity(headlineSeverity, utilization: (fiveHour ?? sevenDay).utilization)
     }
@@ -162,6 +162,22 @@ public struct UsageLimit: Decodable {
     public let isActive: Bool?
     public let severity: String?
     public let scope: Scope?
+
+    // Hand-written so a reshaped `severity` costs only the colour: with the
+    // synthesized decoder it would throw and take every limit row with it.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decode(String.self, forKey: .kind)
+        percent = try c.decode(Double.self, forKey: .percent)
+        resetsAt = try c.decodeIfPresent(Date.self, forKey: .resetsAt)
+        isActive = try c.decodeIfPresent(Bool.self, forKey: .isActive)
+        severity = try? c.decodeIfPresent(String.self, forKey: .severity)
+        scope = try c.decodeIfPresent(Scope.self, forKey: .scope)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case kind, percent, resetsAt, isActive, severity, scope
+    }
 
     public struct Scope: Decodable {
         public let model: Model?

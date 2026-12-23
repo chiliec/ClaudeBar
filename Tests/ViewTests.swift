@@ -331,6 +331,20 @@ struct UsageDetailViewHeaderTests {
         _ = try UsageDetailView(state: state).inspect().find(text: "Used by: Claude Code 81% · Cowork 17% · Chats 2%")
     }
 
+    @Test func shareTextNamesWeekAndAllowance() {
+        let w = AdditionalWindow(key: "sevenDayFable", utilization: 0.37, resetsAt: nil,
+                                 explicitLabel: "Fable", isModelScoped: true,
+                                 usedPercentOfWeekly: 19.5, allowancePercentOfWeekly: 50)
+        #expect(UsageDetailView.shareText(w) == "20% of your week · allowance 50%")
+        #expect(UsageDetailView.shareText(AdditionalWindow(key: "sevenDayFable", utilization: 0.37, resetsAt: nil)) == nil)
+    }
+
+    @Test func lockedTextHumanizesTheReason() {
+        #expect(UsageDetailView.lockedText("limit_reached") == "Locked: Limit Reached")
+        #expect(UsageDetailView.lockedText(nil) == nil)
+        #expect(UsageDetailView.lockedText("") == nil)
+    }
+
     @Test func showsFiveHourBarAndTotalRowWhenWindowPresent() throws {
         let state = makeState()
         state.usage = UsageResponse(
@@ -455,19 +469,5 @@ struct SettingsViewTests {
         let view = SettingsView(state: state)
         let inspected = try view.inspect()
         _ = try inspected.find(button: "Done")
-    }
-
-    @Test func shareTextNamesWeekAndAllowance() {
-        let w = AdditionalWindow(key: "sevenDayFable", utilization: 0.37, resetsAt: nil,
-                                 explicitLabel: "Fable", isModelScoped: true,
-                                 usedPercentOfWeekly: 19.5, allowancePercentOfWeekly: 50)
-        #expect(UsageDetailView.shareText(w) == "20% of your week · allowance 50%")
-        #expect(UsageDetailView.shareText(AdditionalWindow(key: "sevenDayFable", utilization: 0.37, resetsAt: nil)) == nil)
-    }
-
-    @Test func lockedTextHumanizesTheReason() {
-        #expect(UsageDetailView.lockedText("limit_reached") == "Locked: Limit Reached")
-        #expect(UsageDetailView.lockedText(nil) == nil)
-        #expect(UsageDetailView.lockedText("") == nil)
     }
 }
