@@ -148,7 +148,7 @@ struct UsageDetailView: View {
         VStack(alignment: .leading, spacing: 6) {
             let window = usage.fiveHour ?? usage.sevenDay
             let utilization = window.utilization
-            let color = UsageColor.forUtilization(utilization).swiftUIColor
+            let color = usage.headlineColor.swiftUIColor
 
             HStack {
                 Text(usage.fiveHour != nil ? "usage.fiveHourWindow" : "usage.sevenDayWindow", bundle: .module)

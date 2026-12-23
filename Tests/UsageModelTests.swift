@@ -475,4 +475,39 @@ struct UsageModelTests {
         let fable = try #require(usage.additionalWindows.first { $0.key == "sevenDayFable" })
         #expect(fable.usedPercentOfWeekly == 19.5)
     }
+
+    @Test func severityMapsToColor() {
+        #expect(UsageColor.forSeverity("normal", utilization: 0.60) == .green)   // yellow by the old cut-offs
+        #expect(UsageColor.forSeverity("warning", utilization: 0.10) == .orange)
+        #expect(UsageColor.forSeverity("critical", utilization: 0.10) == .red)
+        #expect(UsageColor.forSeverity(nil, utilization: 0.60) == .yellow)       // fallback: old cut-offs
+        #expect(UsageColor.forSeverity("something_new", utilization: 0.95) == .red)
+    }
+
+    @Test func headlineSeverityFollowsTheWindowTheRingShows() throws {
+        // Ultra: no 5-hour window, so the ring shows the week — not the Fable limit.
+        let ultra = try decode(Self.ultraJSON(fableSeverity: "critical"))
+        #expect(ultra.headlineSeverity == "normal")
+        #expect(ultra.headlineColor == .green)
+
+        // Pro: the ring shows the 5-hour window, so the session limit decides.
+        let pro = try decode("""
+        {
+          "five_hour": { "utilization": 95.0, "resets_at": null },
+          "seven_day": { "utilization": 18.0, "resets_at": null },
+          "limits": [
+            { "kind": "session", "percent": 95, "severity": "critical", "resets_at": null, "scope": null, "is_active": true },
+            { "kind": "weekly_all", "percent": 18, "severity": "normal", "resets_at": null, "scope": null, "is_active": false }
+          ]
+        }
+        """)
+        #expect(pro.headlineSeverity == "critical")
+        #expect(pro.headlineColor == .red)
+    }
+
+    @Test func headlineColorFallsBackWithoutLimits() throws {
+        let usage = try decode(#"{"seven_day": {"utilization": 60.0, "resets_at": null}}"#)
+        #expect(usage.headlineSeverity == nil)
+        #expect(usage.headlineColor == .yellow)
+    }
 }

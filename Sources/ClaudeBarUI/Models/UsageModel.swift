@@ -14,6 +14,9 @@ public struct UsageResponse: Codable {
     /// Share of the weekly window used per surface (Claude Code, Chats, Cowork,
     /// Other), from `seven_day_breakdown.rows`. Empty when the API omits it.
     public let sevenDayBreakdown: [BreakdownRow]
+    /// The server's own verdict (`normal` / `warning` / `critical`) on the limit
+    /// behind the window the ring and headline bar show. `nil` when not sent.
+    public let headlineSeverity: String?
 
     /// Backward-compatible typed accessors. The per-model windows now live in
     /// `additionalWindows`; these look them up by their (camelCased) API key.
@@ -34,8 +37,10 @@ public struct UsageResponse: Codable {
         sevenDayOmelette: WindowUsage? = nil,
         additionalWindows: [AdditionalWindow] = [],
         extraUsage: ExtraUsage? = nil,
-        sevenDayBreakdown: [BreakdownRow] = []
+        sevenDayBreakdown: [BreakdownRow] = [],
+        headlineSeverity: String? = nil
     ) {
+        self.headlineSeverity = headlineSeverity
         self.fiveHour = fiveHour
         self.sevenDay = sevenDay
         self.extraUsage = extraUsage
@@ -80,6 +85,10 @@ public struct UsageResponse: Codable {
         // the old Sonnet/Opus rows — driven by the API's own display name, never
         // a hardcoded codename guess.
         let limits = (try? container.decode([UsageLimit].self, forKey: DynamicCodingKey("limits"))) ?? []
+        // Matched by kind, not `is_active`: on Ultra the active limit is the
+        // model-scoped one, which is not the window the ring shows.
+        let headlineKind = fiveHour != nil ? "session" : "weekly_all"
+        self.headlineSeverity = limits.first { $0.kind == headlineKind }?.severity
         // `weekly_scoped_shares[].limit_index` indexes the `limits` array as sent.
         struct Share: Decodable {
             let limitIndex: Int
@@ -112,7 +121,12 @@ public struct UsageResponse: Codable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case fiveHour, sevenDay, extraUsage, additionalWindows, sevenDayBreakdown
+        case fiveHour, sevenDay, extraUsage, additionalWindows, sevenDayBreakdown, headlineSeverity
+    }
+
+    /// Colour for the menu bar ring and the panel's headline bar.
+    public var headlineColor: UsageColor {
+        .forSeverity(headlineSeverity, utilization: (fiveHour ?? sevenDay).utilization)
     }
 
     /// Max plans get an `extra_usage` credit pool; Pro plans don't. Cleanest
@@ -145,6 +159,7 @@ public struct UsageLimit: Decodable {
     public let percent: Double
     public let resetsAt: Date?
     public let isActive: Bool?
+    public let severity: String?
     public let scope: Scope?
 
     public struct Scope: Decodable {
@@ -503,6 +518,17 @@ public enum UsageColor {
         case ..<0.76: return .yellow
         case ..<0.91: return .orange
         default: return .red
+        }
+    }
+
+    /// The server's severity wins; an absent or unrecognised one falls back to
+    /// the app's own utilization cut-offs.
+    public static func forSeverity(_ severity: String?, utilization: Double) -> UsageColor {
+        switch severity {
+        case "normal": return .green
+        case "warning": return .orange
+        case "critical": return .red
+        default: return forUtilization(utilization)
         }
     }
 

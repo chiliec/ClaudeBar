@@ -143,6 +143,14 @@ struct AppStateTests {
         #expect(state.usageColor == .green)
     }
 
+    @Test func usageColorUsesServerSeverity() {
+        let state = makeState()
+        state.usage = UsageResponse(fiveHour: nil,
+                                    sevenDay: WindowUsage(utilization: 0.60, resetsAt: nil),
+                                    headlineSeverity: "normal")
+        #expect(state.usageColor == .green)
+    }
+
     @Test func usageColorYellow() {
         let state = makeState()
         state.usage = UsageResponse(

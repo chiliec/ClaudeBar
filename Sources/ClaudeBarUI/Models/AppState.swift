@@ -89,7 +89,7 @@ public final class AppState {
     }
 
     public var usageColor: UsageColor {
-        UsageColor.forUtilization(menuBarUtilization)
+        usage?.headlineColor ?? .green
     }
 
     // MARK: - Lifecycle
