@@ -510,4 +510,17 @@ struct UsageModelTests {
         #expect(usage.headlineSeverity == nil)
         #expect(usage.headlineColor == .yellow)
     }
+
+    @Test func lockedReasonDecodesOnWindows() throws {
+        let usage = try decode("""
+        {
+          "five_hour": { "utilization": 100.0, "resets_at": null, "locked_reason": "limit_reached" },
+          "seven_day": { "utilization": 18.0, "resets_at": null, "locked_reason": null },
+          "seven_day_opus": { "utilization": 100.0, "resets_at": null, "locked_reason": "limit_reached" }
+        }
+        """)
+        #expect(usage.fiveHour?.lockedReason == "limit_reached")
+        #expect(usage.sevenDay.lockedReason == nil)
+        #expect(usage.additionalWindows.first { $0.key == "sevenDayOpus" }?.lockedReason == "limit_reached")
+    }
 }

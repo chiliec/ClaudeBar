@@ -464,4 +464,10 @@ struct SettingsViewTests {
         #expect(UsageDetailView.shareText(w) == "20% of your week · allowance 50%")
         #expect(UsageDetailView.shareText(AdditionalWindow(key: "sevenDayFable", utilization: 0.37, resetsAt: nil)) == nil)
     }
+
+    @Test func lockedTextHumanizesTheReason() {
+        #expect(UsageDetailView.lockedText("limit_reached") == "Locked: Limit Reached")
+        #expect(UsageDetailView.lockedText(nil) == nil)
+        #expect(UsageDetailView.lockedText("") == nil)
+    }
 }

@@ -74,7 +74,8 @@ public struct UsageResponse: Codable {
                 resetsAt: raw.resetsAt,
                 limitDollars: raw.limitDollars,
                 usedDollars: raw.usedDollars,
-                remainingDollars: raw.remainingDollars
+                remainingDollars: raw.remainingDollars,
+                lockedReason: raw.lockedReason
             ))
         }
 
@@ -198,6 +199,8 @@ public struct AdditionalWindow: Codable, Equatable, Identifiable {
     /// used, and the most it may use (both 0–100). Only model-scoped windows.
     public let usedPercentOfWeekly: Double?
     public let allowancePercentOfWeekly: Double?
+    /// Raw `locked_reason` from the API; `nil` when the window isn't locked.
+    public let lockedReason: String?
 
     public var id: String { key }
     public var isDollarPool: Bool { limitDollars != nil }
@@ -212,7 +215,8 @@ public struct AdditionalWindow: Codable, Equatable, Identifiable {
         explicitLabel: String? = nil,
         isModelScoped: Bool = false,
         usedPercentOfWeekly: Double? = nil,
-        allowancePercentOfWeekly: Double? = nil
+        allowancePercentOfWeekly: Double? = nil,
+        lockedReason: String? = nil
     ) {
         self.key = key
         self.utilization = utilization
@@ -224,6 +228,7 @@ public struct AdditionalWindow: Codable, Equatable, Identifiable {
         self.isModelScoped = isModelScoped
         self.usedPercentOfWeekly = usedPercentOfWeekly
         self.allowancePercentOfWeekly = allowancePercentOfWeekly
+        self.lockedReason = lockedReason
     }
 
     /// Friendly label: the API-provided label if any, else a curated name for
@@ -292,6 +297,7 @@ public struct AdditionalWindow: Codable, Equatable, Identifiable {
         let limitDollars: Double?
         let usedDollars: Double?
         let remainingDollars: Double?
+        let lockedReason: String?
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -300,10 +306,11 @@ public struct AdditionalWindow: Codable, Equatable, Identifiable {
             self.limitDollars = try c.decodeIfPresent(Double.self, forKey: .limitDollars)
             self.usedDollars = try c.decodeIfPresent(Double.self, forKey: .usedDollars)
             self.remainingDollars = try c.decodeIfPresent(Double.self, forKey: .remainingDollars)
+            self.lockedReason = try? c.decodeIfPresent(String.self, forKey: .lockedReason)
         }
 
         enum CodingKeys: String, CodingKey {
-            case utilization, resetsAt, limitDollars, usedDollars, remainingDollars
+            case utilization, resetsAt, limitDollars, usedDollars, remainingDollars, lockedReason
         }
     }
 }
@@ -321,10 +328,13 @@ public struct WindowUsage: Codable {
     /// Utilization as a fraction (0.0 to 1.0). The API returns 0–100; the decoder divides by 100.
     public let utilization: Double
     public let resetsAt: Date?
+    /// Why the API has locked this window (raw value, e.g. `limit_reached`); `nil` when it isn't locked.
+    public let lockedReason: String?
 
-    public init(utilization: Double, resetsAt: Date?) {
+    public init(utilization: Double, resetsAt: Date?, lockedReason: String? = nil) {
         self.utilization = utilization
         self.resetsAt = resetsAt
+        self.lockedReason = lockedReason
     }
 
     public init(from decoder: Decoder) throws {
@@ -332,6 +342,7 @@ public struct WindowUsage: Codable {
         let rawUtilization = try container.decode(Double.self, forKey: .utilization)
         self.utilization = rawUtilization / 100.0
         self.resetsAt = try container.decodeIfPresent(Date.self, forKey: .resetsAt)
+        self.lockedReason = try? container.decodeIfPresent(String.self, forKey: .lockedReason)
     }
 }
 
