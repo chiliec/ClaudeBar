@@ -70,6 +70,7 @@
 "usage.title" = "Claude Usage";
 "usage.total" = "Total";
 "usage.usedBy %@" = "Used by: %@";
+"usage.weekShare %lld %lld" = "%lld%% of your week · allowance %lld%%";
 "usage.usageCredits" = "Usage Credits";
 "usage.updatedAgo %@" = "Updated %@ ago";
 "oauthError.listenerFailed" = "Couldn't start the local sign-in listener. Try again.";

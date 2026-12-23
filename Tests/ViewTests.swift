@@ -456,4 +456,12 @@ struct SettingsViewTests {
         let inspected = try view.inspect()
         _ = try inspected.find(button: "Done")
     }
+
+    @Test func shareTextNamesWeekAndAllowance() {
+        let w = AdditionalWindow(key: "sevenDayFable", utilization: 0.37, resetsAt: nil,
+                                 explicitLabel: "Fable", isModelScoped: true,
+                                 usedPercentOfWeekly: 19.5, allowancePercentOfWeekly: 50)
+        #expect(UsageDetailView.shareText(w) == "20% of your week · allowance 50%")
+        #expect(UsageDetailView.shareText(AdditionalWindow(key: "sevenDayFable", utilization: 0.37, resetsAt: nil)) == nil)
+    }
 }

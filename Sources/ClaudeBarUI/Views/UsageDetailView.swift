@@ -235,6 +235,12 @@ struct UsageDetailView: View {
                     color: Self.windowColor(window, index: index),
                     detail: Self.dollarDetail(window)
                 )
+                if let share = Self.shareText(window) {
+                    Text(verbatim: share)
+                        .font(.subheadline)
+                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .padding(.horizontal, 16)
@@ -377,6 +383,13 @@ struct UsageDetailView: View {
     static func dollarDetail(_ window: AdditionalWindow) -> String? {
         guard let limit = window.limitDollars else { return nil }
         return "\(money(window.usedDollars ?? 0)) / \(money(limit))"
+    }
+
+    /// "19% of your week · allowance 50%" for a model-scoped window the API
+    /// gave a weekly share for; `nil` otherwise.
+    static func shareText(_ window: AdditionalWindow) -> String? {
+        guard let used = window.usedPercentOfWeekly, let allowance = window.allowancePercentOfWeekly else { return nil }
+        return String(localized: "usage.weekShare \(Int(used.rounded())) \(Int(allowance.rounded()))", bundle: .module)
     }
 
     private static func money(_ value: Double) -> String {

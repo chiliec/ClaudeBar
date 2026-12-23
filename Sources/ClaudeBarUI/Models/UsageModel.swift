@@ -80,14 +80,24 @@ public struct UsageResponse: Codable {
         // the old Sonnet/Opus rows — driven by the API's own display name, never
         // a hardcoded codename guess.
         let limits = (try? container.decode([UsageLimit].self, forKey: DynamicCodingKey("limits"))) ?? []
-        for limit in limits where limit.kind == "weekly_scoped" {
+        // `weekly_scoped_shares[].limit_index` indexes the `limits` array as sent.
+        struct Share: Decodable {
+            let limitIndex: Int
+            let usedPercentOfWeekly: Double
+            let allowancePercentOfWeekly: Double
+        }
+        let shares = (try? container.decode([Share].self, forKey: DynamicCodingKey("weeklyScopedShares"))) ?? []
+        for (index, limit) in limits.enumerated() where limit.kind == "weekly_scoped" {
             guard let name = limit.scope?.model?.displayName, !name.isEmpty else { continue }
+            let share = shares.first { $0.limitIndex == index }
             windows.append(AdditionalWindow(
                 key: Self.modelWindowKey(name),
                 utilization: limit.percent / 100.0,
                 resetsAt: limit.resetsAt,
                 explicitLabel: name,
-                isModelScoped: true
+                isModelScoped: true,
+                usedPercentOfWeekly: share?.usedPercentOfWeekly,
+                allowancePercentOfWeekly: share?.allowancePercentOfWeekly
             ))
         }
         self.additionalWindows = AdditionalWindow.sorted(windows)
@@ -169,6 +179,10 @@ public struct AdditionalWindow: Codable, Equatable, Identifiable {
     /// True for windows synthesized from a `weekly_scoped` model limit (as
     /// opposed to top-level window-shaped keys / codenamed dollar pools).
     public let isModelScoped: Bool
+    /// From `weekly_scoped_shares`: how much of the whole week this model has
+    /// used, and the most it may use (both 0–100). Only model-scoped windows.
+    public let usedPercentOfWeekly: Double?
+    public let allowancePercentOfWeekly: Double?
 
     public var id: String { key }
     public var isDollarPool: Bool { limitDollars != nil }
@@ -181,7 +195,9 @@ public struct AdditionalWindow: Codable, Equatable, Identifiable {
         usedDollars: Double? = nil,
         remainingDollars: Double? = nil,
         explicitLabel: String? = nil,
-        isModelScoped: Bool = false
+        isModelScoped: Bool = false,
+        usedPercentOfWeekly: Double? = nil,
+        allowancePercentOfWeekly: Double? = nil
     ) {
         self.key = key
         self.utilization = utilization
@@ -191,6 +207,8 @@ public struct AdditionalWindow: Codable, Equatable, Identifiable {
         self.remainingDollars = remainingDollars
         self.explicitLabel = explicitLabel
         self.isModelScoped = isModelScoped
+        self.usedPercentOfWeekly = usedPercentOfWeekly
+        self.allowancePercentOfWeekly = allowancePercentOfWeekly
     }
 
     /// Friendly label: the API-provided label if any, else a curated name for

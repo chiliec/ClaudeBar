@@ -402,4 +402,77 @@ struct UsageModelTests {
         let formatted = credits.formatted(locale: Locale(identifier: "en_US"))
         #expect(formatted.contains("12,345.67"))
     }
+
+    // MARK: - 2026-12 usage response additions
+
+    private func decode(_ json: String) throws -> UsageResponse {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(UsageResponse.self, from: Data(json.utf8))
+    }
+
+    /// The Ultra response captured 2026-12-23, trimmed. `SHARES` and the Fable
+    /// limit's severity are swapped per test.
+    static func ultraJSON(
+        shares: String = #"[{"limit_index": 1, "used_percent_of_weekly": 19, "allowance_percent_of_weekly": 50}]"#,
+        fableSeverity: String = "normal"
+    ) -> String {
+        """
+        {
+          "seven_day": { "utilization": 36.0, "resets_at": "2026-12-25T20:00:00+00:00", "locked_reason": null },
+          "limits": [
+            { "kind": "weekly_all", "group": "weekly", "percent": 36, "severity": "normal",
+              "resets_at": "2026-12-25T20:00:00+00:00", "scope": null, "is_active": false },
+            { "kind": "weekly_scoped", "group": "weekly", "percent": 37, "severity": "\(fableSeverity)",
+              "resets_at": "2026-12-25T20:00:00+00:00",
+              "scope": { "model": { "id": null, "display_name": "Fable" }, "surface": null },
+              "is_active": true, "scope_key": "fable" }
+          ],
+          "weekly_scoped_shares": \(shares),
+          "meter": { "show_from": 70.0, "warning": 75.0, "critical": 90.0 }
+        }
+        """
+    }
+
+    @Test func weeklyShareAttachesToItsScopedLimit() throws {
+        let usage = try decode(Self.ultraJSON())
+        let fable = try #require(usage.additionalWindows.first { $0.key == "sevenDayFable" })
+        #expect(fable.usedPercentOfWeekly == 19)
+        #expect(fable.allowancePercentOfWeekly == 50)
+    }
+
+    @Test func weeklyShareAbsentWhenApiOmitsIt() throws {
+        let usage = try decode(Self.ultraJSON(shares: "null"))
+        let fable = try #require(usage.additionalWindows.first { $0.key == "sevenDayFable" })
+        #expect(fable.usedPercentOfWeekly == nil)
+        #expect(fable.allowancePercentOfWeekly == nil)
+    }
+
+    @Test func weeklyShareWithBadIndexIsIgnored() throws {
+        // Index 7 is out of range; index 0 points at `weekly_all`, not a scoped limit.
+        let usage = try decode(Self.ultraJSON(shares: """
+            [{"limit_index": 7, "used_percent_of_weekly": 19, "allowance_percent_of_weekly": 50},
+             {"limit_index": 0, "used_percent_of_weekly": 19, "allowance_percent_of_weekly": 50}]
+            """))
+        #expect(usage.additionalWindows.contains { $0.key == "sevenDayFable" })
+        #expect(usage.additionalWindows.allSatisfy { $0.usedPercentOfWeekly == nil })
+    }
+
+    @Test func weeklyShareUsesOriginalLimitIndex() throws {
+        // A scoped limit with no display name is skipped, but still occupies index 1.
+        let usage = try decode("""
+        {
+          "seven_day": { "utilization": 36.0, "resets_at": null },
+          "limits": [
+            { "kind": "weekly_all", "percent": 36, "resets_at": null, "scope": null },
+            { "kind": "weekly_scoped", "percent": 5, "resets_at": null, "scope": { "model": { "id": null, "display_name": "" } } },
+            { "kind": "weekly_scoped", "percent": 37, "resets_at": null, "scope": { "model": { "id": null, "display_name": "Fable" } } }
+          ],
+          "weekly_scoped_shares": [{"limit_index": 2, "used_percent_of_weekly": 19.5, "allowance_percent_of_weekly": 50}]
+        }
+        """)
+        let fable = try #require(usage.additionalWindows.first { $0.key == "sevenDayFable" })
+        #expect(fable.usedPercentOfWeekly == 19.5)
+    }
 }
