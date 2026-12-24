@@ -262,7 +262,7 @@ cat > "$NEW_ITEM_FILE" <<ITEM
       <sparkle:version>$VERSION</sparkle:version>
       <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <description><![CDATA[$RELEASE_NOTES]]></description>
+      <description sparkle:format="markdown"><![CDATA[$RELEASE_NOTES]]></description>
       <enclosure url="$ENCLOSURE_URL" sparkle:edSignature="$ED_SIGNATURE" length="$LENGTH" type="application/octet-stream"/>
     </item>
 ITEM

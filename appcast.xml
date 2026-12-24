@@ -11,7 +11,7 @@
       <sparkle:version>0.0.44</sparkle:version>
       <sparkle:shortVersionString>0.0.44</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <description><![CDATA[### A model's share of your week
+      <description sparkle:format="markdown"><![CDATA[### A model's share of your week
 
 Under a model's bar (Fable, for example) the panel now says how much of your
 week that model has used and how much it is allowed, such as
