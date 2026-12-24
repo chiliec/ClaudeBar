@@ -365,6 +365,34 @@ struct AppStateTests {
         state.wipeAllState()
     }
 
+    @Test func afterA429RefreshBacksOffEvenWithNothingOnScreen() async {
+        let state = makeState()
+        state.accounts = [account("u1", "a@x.com")]
+        state.activeID = "u1"
+        state.credentials = testCredentials()
+        state.rateLimitedAt = (id: "u1", at: Date().addingTimeInterval(-30))
+        await state.refreshUsage()
+        #expect(state.lastFetch == nil)          // nothing was sent
+        #expect(state.error == .rateLimited)     // and the panel says why
+        state.rateLimitedAt = (id: "u1", at: Date().addingTimeInterval(-121))
+        #expect(!state.isBackingOff())
+        state.wipeAllState()
+    }
+
+    @Test func backOffMidSwitchShowsTheErrorNotTheOtherAccountsNumbers() async {
+        let state = makeState()
+        state.accounts = [account("u1", "a@x.com"), account("u2", "b@x.com")]
+        state.activeID = "u1"
+        state.usage = UsageResponse(fiveHour: nil, sevenDay: WindowUsage(utilization: 0.5, resetsAt: nil))
+        state.rateLimitedAt = (id: "u2", at: Date().addingTimeInterval(-30))
+        state.switchTo(id: "u2")
+        await state.refreshUsage()
+        #expect(state.usage == nil)
+        #expect(!state.isSwitchingAccount)
+        #expect(state.error == .rateLimited)
+        state.wipeAllState()
+    }
+
     @Test func throttledRefreshSendsNothing() async {
         let state = makeState()
         state.accounts = [account("u1", "a@x.com")]

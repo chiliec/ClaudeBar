@@ -60,6 +60,37 @@ public final class AppState {
         return now.timeIntervalSince(lastFetch.at) < minRefreshInterval
     }
 
+    /// The last 429, and for which account. Unlike the throttle above this holds
+    /// even with nothing on screen: v0.0.46 let every tap through in that state,
+    /// and each one earned another 429.
+    var rateLimitedAt: (id: String, at: Date)?
+    private var rateLimitRetry: Task<Void, Never>?
+
+    func isBackingOff(now: Date = Date()) -> Bool {
+        guard let rateLimitedAt, rateLimitedAt.id == activeID else { return false }
+        return now.timeIntervalSince(rateLimitedAt.at) < minRefreshInterval
+    }
+
+    /// Say why there are no numbers. Mid-switch the ones on screen are the previous
+    /// account's, so they go rather than appear under the new account's name.
+    private func showRateLimited() {
+        if isSwitchingAccount { usage = nil; isSwitchingAccount = false }
+        error = .rateLimited
+    }
+
+    /// A 429 just came back: back off, and try once more when the back-off ends
+    /// rather than leaving the panel empty until the next 5-minute poll.
+    private func noteRateLimited() {
+        if let activeID { rateLimitedAt = (activeID, Date()) }
+        showRateLimited()
+        rateLimitRetry?.cancel()
+        rateLimitRetry = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds((self?.minRefreshInterval ?? 120) + 1))
+            guard !Task.isCancelled else { return }
+            await self?.refreshUsage()
+        }
+    }
+
     private func markFetch() {
         if let activeID { lastFetch = (activeID, Date()) }
     }
@@ -381,7 +412,7 @@ public final class AppState {
         } catch APIError.sessionExpired {
             error = .claudeCodeStale
         } catch APIError.rateLimited {
-            error = .rateLimited
+            noteRateLimited()
         } catch {
             lastFetch = nil   // never reached the server: let the retry through
             self.error = .network(error.localizedDescription)
@@ -418,6 +449,7 @@ public final class AppState {
     }
 
     public func refreshUsage() async {
+        if isBackingOff() { return showRateLimited() }
         guard !isRefreshThrottled() else { return }
         if activeIsClaudeCode { return await refreshClaudeCodeUsage() }
         guard var creds = credentials else { return }
@@ -454,7 +486,7 @@ public final class AppState {
             // Refresh itself failed — the refresh token is revoked or expired.
             handleSessionExpired()
         } catch APIError.rateLimited {
-            error = .rateLimited
+            noteRateLimited()
         } catch {
             lastFetch = nil   // never reached the server: let the retry through
             self.error = .network(error.localizedDescription)
@@ -579,6 +611,7 @@ public final class AppState {
     public func stopPolling() {
         pollTimer?.invalidate()
         pollTimer = nil
+        rateLimitRetry?.cancel()
     }
 
 }
