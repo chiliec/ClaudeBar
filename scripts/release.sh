@@ -12,9 +12,10 @@ if [ -n "$CHANGES_FILE" ] && [ ! -f "$CHANGES_FILE" ]; then
 fi
 
 APP_NAME="ClaudeBar"
-# Universal build: SwiftPM puts multi-arch output under .build/apple/Products,
-# not .build/release. Intel Macs can't launch an arm64-only binary at all.
-BUILD_DIR=".build/apple/Products/Release"
+# Universal build: Intel Macs can't launch an arm64-only binary at all. Ask
+# SwiftPM where multi-arch output goes; the folder moved between toolchains
+# (.build/apple/Products/Release, then .build/out/Products/Release in 6.4).
+BUILD_DIR=$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)
 BUNDLE_DIR="$BUILD_DIR/$APP_NAME.app"
 ZIP_FILE="$BUILD_DIR/$APP_NAME.zip"
 # shellcheck source=lib/sign.sh
