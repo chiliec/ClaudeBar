@@ -6,7 +6,7 @@ A native macOS menu bar app that shows your Claude.ai usage at a glance.
 
 ## Features
 
-- **Menu bar indicator** -- ring icon with percentage fills and changes color as usage increases
+- **Menu bar indicator** -- your current usage as a percentage, always visible
 - **5-hour rolling window** -- progress bar with reset countdown
 - **7-day limits** -- separate bars for total, Sonnet, and Opus utilization
 - **Subscription detection** -- automatically identifies Pro / Max tier

@@ -1,5 +1,5 @@
 # ClaudeBar
-Native SwiftUI macOS menu bar app (macOS 14+) showing Claude.ai subscription usage. Polls Claude.ai API, shows ring icon + utilization % in menu bar.
+Native SwiftUI macOS menu bar app (macOS 14+) showing Claude.ai subscription usage. Polls Claude.ai API, shows the utilization % as text in the menu bar (no icon); details in a panel.
 
 ## Commands
 ```bash
