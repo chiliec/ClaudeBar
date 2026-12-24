@@ -289,16 +289,8 @@ RELEASE_COMMITTED=1
 # -m: with tag.gpgsign on, git makes an annotated (signed) tag, which needs a
 # message; without one it aborts when no editor is available.
 git tag -f -m "v$VERSION" "v$VERSION"
-# Push the branch WITHOUT --force. Forcing it here silently destroyed a merged
-# PR during the v0.0.29 release: anything landed on the remote since the last
-# release is not in this checkout, and --force discards it. Only the tag needs
-# forcing, so that re-running a failed release at the same version works.
-if ! git push origin main; then
-    echo "ERROR: pushing main was rejected -- the remote has commits this"
-    echo "  checkout does not. Run 'git pull --rebase origin main' and re-run"
-    echo "  this script; it is safe to re-run at the same version."
-    exit 1
-fi
+# Tag first, branch last: pushing main publishes appcast.xml, and the feed must
+# not advertise a download that is not there yet (see below).
 git push origin --tags --force
 
 # ---- GitHub release --------------------------------------------------------
@@ -314,6 +306,31 @@ gh release delete "v$VERSION" --yes 2>/dev/null || true
 gh release create "v$VERSION" "$ZIP_FILE" \
     --title "ClaudeBar v$VERSION" \
     --notes-file "$NOTES_FILE"
+
+# ---- Publish the feed, once the download answers ---------------------------
+# v0.0.46 pushed the feed first; an installed copy checked within the minute,
+# got a 404 for the zip and showed "An error occurred while downloading the
+# update". GitHub can also take a while to serve a fresh asset.
+echo "==> Waiting for the download to go live"
+for _ in $(seq 1 30); do
+    [ "$(curl -sL -o /dev/null -w '%{http_code}' "$ENCLOSURE_URL")" = "200" ] && break
+    sleep 5
+done
+if [ "$(curl -sL -o /dev/null -w '%{http_code}' "$ENCLOSURE_URL")" != "200" ]; then
+    echo "ERROR: $ENCLOSURE_URL still does not answer 200; main was NOT pushed."
+    echo "  Re-run this script at the same version once GitHub serves it."
+    exit 1
+fi
+# Push the branch WITHOUT --force. Forcing it here silently destroyed a merged
+# PR during the v0.0.29 release: anything landed on the remote since the last
+# release is not in this checkout, and --force discards it. Only the tag needs
+# forcing, so that re-running a failed release at the same version works.
+if ! git push origin main; then
+    echo "ERROR: pushing main was rejected -- the remote has commits this"
+    echo "  checkout does not. Run 'git pull --rebase origin main' and re-run"
+    echo "  this script; it is safe to re-run at the same version."
+    exit 1
+fi
 
 # ---- Update the cask in the tap repo ---------------------------------------
 
