@@ -44,6 +44,22 @@ public final class AppState {
     private let claudeCodeKeychain: any KeychainServicing
     private var pollTimer: Timer?
     public var pollInterval: TimeInterval = 300 // 5 minutes
+    /// The usage endpoint answers 429 to calls about two minutes apart (seen
+    /// 2026-12-24), and a 429 hides the numbers behind an error. A refresh this
+    /// soon after the last request for the same account is skipped instead.
+    public var minRefreshInterval: TimeInterval = 120
+    /// When the last usage request went out, and for which account. Per account
+    /// because the limit is per token: switching accounts must still fetch.
+    var lastFetch: (id: String, at: Date)?
+
+    func isRefreshThrottled(now: Date = Date()) -> Bool {
+        guard let lastFetch, lastFetch.id == activeID else { return false }
+        return now.timeIntervalSince(lastFetch.at) < minRefreshInterval
+    }
+
+    private func markFetch() {
+        if let activeID { lastFetch = (activeID, Date()) }
+    }
 
     /// `loadNow: false` builds an empty state and leaves the Keychain alone; the
     /// app uses it and then calls `start()`. See there for why.
@@ -346,6 +362,7 @@ public final class AppState {
         }
         credentials = creds
         do {
+            markFetch()
             usage = try await ClaudeAPIClient.fetchOAuthUsage(accessToken: creds.accessToken)
             error = nil
             lastUpdated = Date()
@@ -363,6 +380,7 @@ public final class AppState {
         } catch APIError.rateLimited {
             error = .rateLimited
         } catch {
+            lastFetch = nil   // never reached the server: let the retry through
             self.error = .network(error.localizedDescription)
         }
     }
@@ -397,6 +415,7 @@ public final class AppState {
     }
 
     public func refreshUsage() async {
+        guard !isRefreshThrottled() else { return }
         if activeIsClaudeCode { return await refreshClaudeCodeUsage() }
         guard var creds = credentials else { return }
         isLoading = true
@@ -406,6 +425,7 @@ public final class AppState {
                 creds = try await refreshAndSave(creds)
             }
             do {
+                markFetch()
                 usage = try await ClaudeAPIClient.fetchOAuthUsage(accessToken: creds.accessToken)
             } catch APIError.sessionExpired {
                 // The token died early (revoked, or clock skew). Refresh once,
@@ -433,6 +453,7 @@ public final class AppState {
         } catch APIError.rateLimited {
             error = .rateLimited
         } catch {
+            lastFetch = nil   // never reached the server: let the retry through
             self.error = .network(error.localizedDescription)
         }
         isLoading = false
