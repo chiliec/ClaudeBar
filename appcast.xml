@@ -6,6 +6,18 @@
     <description>Updates for ClaudeBar</description>
     <language>en</language>
     <item>
+      <title>Version 0.0.48</title>
+      <pubDate>Thu, 24 Dec 2026 04:30:57 +0000</pubDate>
+      <sparkle:version>0.0.48</sparkle:version>
+      <sparkle:shortVersionString>0.0.48</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="markdown"><![CDATA[### Version number in Settings
+
+Settings now shows which version of ClaudeBar you are running, next to
+"Check for Updates".]]></description>
+      <enclosure url="https://github.com/chiliec/ClaudeBar/releases/download/v0.0.48/ClaudeBar.zip" sparkle:edSignature="QPO9OpB+RVt6DwVqjbYeDhV7dxJ2T+tXKWrFdcjlkTh5UI7Ihc++Z3c6/cZHHbvJGPOoAzHgA3gyB1YGv2ZWBQ==" length="3744857" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 0.0.47</title>
       <pubDate>Thu, 24 Dec 2026 04:08:38 +0000</pubDate>
       <sparkle:version>0.0.47</sparkle:version>
