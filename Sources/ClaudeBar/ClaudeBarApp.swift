@@ -2,14 +2,38 @@ import SwiftUI
 import AppKit
 import ClaudeBarUI
 
+/// Plain AppKit, no SwiftUI `App`: an `App` must declare a Scene, and the only
+/// candidate was an empty `Settings`. Built against the macOS 27 SDK that scene
+/// opens as a blank "ClaudeBar Settings" window on every launch (shipped in v0.0.44).
 @main
-struct ClaudeBarApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+enum ClaudeBarMain {
+    @MainActor static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.mainMenu = makeMainMenu()
+        app.run()
+    }
 
-    var body: some Scene {
-        // The UI lives in the status item + panel owned by AppDelegate. SwiftUI still
-        // requires a Scene, and an accessory app never shows this one.
-        Settings { EmptyView() }
+    /// Never drawn (accessory app), but its key equivalents are what make Cmd-V
+    /// work in the panel's text fields. SwiftUI's `App` used to supply it.
+    @MainActor private static func makeMainMenu() -> NSMenu {
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let main = NSMenu()
+        for submenu in [appMenu, edit] {
+            let item = NSMenuItem()
+            item.submenu = submenu
+            main.addItem(item)
+        }
+        return main
     }
 }
 
@@ -63,6 +87,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [self] in
             let line = "panel=\(panel.frame.height)"
                 + " content=\(panelContent.view.fittingSize.height)"
+                // Anything but the panel: v0.0.44 opened an empty settings window.
+                + " windows=\(NSApp.windows.filter { $0.isVisible && $0 !== panel && $0.level == .normal }.count)"
             try? line.write(toFile: path, atomically: true, encoding: .utf8)
         }
     }

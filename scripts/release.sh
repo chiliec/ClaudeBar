@@ -177,8 +177,8 @@ kill "$SMOKE_PID"
 PANEL=$(cat "$SMOKE_DIR/panel.txt" 2>/dev/null || true)
 echo "    panel geometry: ${PANEL:-<none written>}"
 if [ -z "$PANEL" ] || ! awk -F'[= ]' \
-        '{ exit !($2 > 0 && $4 > 0 && ($2 - $4) ^ 2 < 1) }' <<<"$PANEL"; then
-    echo "ERROR: the panel did not open at its content's size."
+        '{ exit !($2 > 0 && $4 > 0 && ($2 - $4) ^ 2 < 1 && $6 == 0) }' <<<"$PANEL"; then
+    echo "ERROR: the panel did not open at its content's size, or another window opened."
     exit 1
 fi
 rm -rf "$SMOKE_DIR"
