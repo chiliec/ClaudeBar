@@ -6,6 +6,19 @@
     <description>Updates for ClaudeBar</description>
     <language>en</language>
     <item>
+      <title>Version 0.0.46</title>
+      <pubDate>Thu, 24 Dec 2026 03:57:35 +0000</pubDate>
+      <sparkle:version>0.0.46</sparkle:version>
+      <sparkle:shortVersionString>0.0.46</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="markdown"><![CDATA[### Switching accounts always loads the new numbers
+
+After 0.0.44, switching back to an account within two minutes could leave
+the panel grey and empty until the next automatic update. A switch now
+always fetches.]]></description>
+      <enclosure url="https://github.com/chiliec/ClaudeBar/releases/download/v0.0.46/ClaudeBar.zip" sparkle:edSignature="XUfNNLSqBUbGsK36FsYkiKyHwHB1KjGnpDyysMwNu5Dp0a2rJsA/znqNAbhF9Cp2pWeCneWMPEQvKQCC0mffCA==" length="3736623" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 0.0.45</title>
       <pubDate>Thu, 24 Dec 2026 03:47:27 +0000</pubDate>
       <sparkle:version>0.0.45</sparkle:version>
