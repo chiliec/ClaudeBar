@@ -6,6 +6,34 @@
     <description>Updates for ClaudeBar</description>
     <language>en</language>
     <item>
+      <title>Version 0.0.44</title>
+      <pubDate>Thu, 24 Dec 2026 03:29:29 +0000</pubDate>
+      <sparkle:version>0.0.44</sparkle:version>
+      <sparkle:shortVersionString>0.0.44</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[### A model's share of your week
+
+Under a model's bar (Fable, for example) the panel now says how much of your
+week that model has used and how much it is allowed, such as
+"27% of your week · allowance 50%".
+
+### Bar colour follows Claude's own warning levels
+
+The main bar turns orange and red when Claude says you are near a limit,
+rather than at fixed percentages.
+
+### Locked limits
+
+A limit that Claude has locked shows "Locked" with the reason in place of
+its reset time.
+
+### Fewer "rate limited" errors
+
+Pressing refresh within two minutes of the last update no longer sends a
+request, because Claude answers those with an error.]]></description>
+      <enclosure url="https://github.com/chiliec/ClaudeBar/releases/download/v0.0.44/ClaudeBar.zip" sparkle:edSignature="bYnMxOfJofykEyPkRLuzfI0BzC1Q4OCD7Vn5nCMXYgC2r5wSlxyof72CjVkpTxs/kwiU+2PAIFRGyc9tasSYAA==" length="3736632" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 0.0.43</title>
       <pubDate>Wed, 04 Nov 2026 07:31:27 +0000</pubDate>
       <sparkle:version>0.0.43</sparkle:version>
