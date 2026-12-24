@@ -6,6 +6,19 @@
     <description>Updates for ClaudeBar</description>
     <language>en</language>
     <item>
+      <title>Version 0.0.47</title>
+      <pubDate>Thu, 24 Dec 2026 04:07:06 +0000</pubDate>
+      <sparkle:version>0.0.47</sparkle:version>
+      <sparkle:shortVersionString>0.0.47</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="markdown"><![CDATA[### "Rate limited" clears by itself
+
+When Claude answers "rate limited", ClaudeBar now waits two minutes and
+tries again by itself. Pressing refresh during that wait no longer sends
+more requests, which only kept the limit going.]]></description>
+      <enclosure url="https://github.com/chiliec/ClaudeBar/releases/download/v0.0.47/ClaudeBar.zip" sparkle:edSignature="9iPvE9A69MDDwvhMd/x+SG6LOHUcEdeedOdBewAt4Ag5EXKdS5otPnPGX7KJpPn7GVzmt7t/cqH1RBrxB82nCw==" length="3743641" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 0.0.46</title>
       <pubDate>Thu, 24 Dec 2026 03:57:35 +0000</pubDate>
       <sparkle:version>0.0.46</sparkle:version>
