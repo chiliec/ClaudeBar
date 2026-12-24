@@ -337,6 +337,7 @@ struct AppStateTests {
         let state = makeState()
         state.accounts = [account("u1", "a@x.com"), account("u2", "b@x.com")]
         state.activeID = "u1"
+        state.usage = UsageResponse(fiveHour: nil, sevenDay: WindowUsage(utilization: 0.5, resetsAt: nil))
         let now = Date()
         #expect(!state.isRefreshThrottled(now: now))
         state.lastFetch = (id: "u1", at: now.addingTimeInterval(-30))
@@ -348,11 +349,28 @@ struct AppStateTests {
         state.wipeAllState()
     }
 
+    @Test func switchingBackToAnAccountIsNeverThrottled() {
+        // u1 fetched, then a detour through an account that fetches nothing (expired),
+        // then back within the interval: the stamp still names u1, but the panel is
+        // redacted waiting for numbers, so the fetch must go out.
+        let state = makeState()
+        var dead = account("u2", "b@x.com")
+        dead.expiredAt = Date()
+        state.accounts = [account("u1", "a@x.com"), dead]
+        state.activeID = "u2"
+        state.lastFetch = (id: "u1", at: Date().addingTimeInterval(-30))
+        state.switchTo(id: "u1")
+        #expect(state.isSwitchingAccount)
+        #expect(!state.isRefreshThrottled())
+        state.wipeAllState()
+    }
+
     @Test func throttledRefreshSendsNothing() async {
         let state = makeState()
         state.accounts = [account("u1", "a@x.com")]
         state.activeID = "u1"
         state.credentials = testCredentials()
+        state.usage = UsageResponse(fiveHour: nil, sevenDay: WindowUsage(utilization: 0.5, resetsAt: nil))
         let stamp = Date().addingTimeInterval(-30)
         state.lastFetch = (id: "u1", at: stamp)
         await state.refreshUsage()

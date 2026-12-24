@@ -53,7 +53,10 @@ public final class AppState {
     var lastFetch: (id: String, at: Date)?
 
     func isRefreshThrottled(now: Date = Date()) -> Bool {
-        guard let lastFetch, lastFetch.id == activeID else { return false }
+        // Only skip when this account's numbers are already on screen. Mid-switch or
+        // with nothing loaded, the panel is a placeholder waiting for this fetch.
+        guard usage != nil, !isSwitchingAccount,
+              let lastFetch, lastFetch.id == activeID else { return false }
         return now.timeIntervalSince(lastFetch.at) < minRefreshInterval
     }
 
