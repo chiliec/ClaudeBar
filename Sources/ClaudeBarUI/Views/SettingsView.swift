@@ -48,6 +48,11 @@ public struct SettingsView: View {
                                     .modifier(BorderedButtonModifier())
                                     .controlSize(.small)
                                     Spacer()
+                                    if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
+                                        Text(verbatim: "v\(version)")
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
                             }
                         }
