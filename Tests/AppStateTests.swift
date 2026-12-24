@@ -143,6 +143,14 @@ struct AppStateTests {
         #expect(state.usageColor == .green)
     }
 
+    @Test func usageColorUsesServerSeverity() {
+        let state = makeState()
+        state.usage = UsageResponse(fiveHour: nil,
+                                    sevenDay: WindowUsage(utilization: 0.60, resetsAt: nil),
+                                    headlineSeverity: "normal")
+        #expect(state.usageColor == .green)
+    }
+
     @Test func usageColorYellow() {
         let state = makeState()
         state.usage = UsageResponse(
@@ -320,6 +328,38 @@ struct AppStateTests {
         #expect(state.usage != nil)
         #expect(state.isSwitchingAccount)
         #expect(state.organizationDetails == nil)   // header falls back to the new label
+        state.wipeAllState()
+    }
+
+    // MARK: - Refresh throttle
+
+    @Test func refreshIsThrottledOnlyRightAfterAFetchOfTheSameAccount() {
+        let state = makeState()
+        state.accounts = [account("u1", "a@x.com"), account("u2", "b@x.com")]
+        state.activeID = "u1"
+        let now = Date()
+        #expect(!state.isRefreshThrottled(now: now))
+        state.lastFetch = (id: "u1", at: now.addingTimeInterval(-30))
+        #expect(state.isRefreshThrottled(now: now))
+        state.lastFetch = (id: "u1", at: now.addingTimeInterval(-121))
+        #expect(!state.isRefreshThrottled(now: now))
+        state.lastFetch = (id: "u2", at: now.addingTimeInterval(-30))   // another account's fetch
+        #expect(!state.isRefreshThrottled(now: now))
+        state.wipeAllState()
+    }
+
+    @Test func throttledRefreshSendsNothing() async {
+        let state = makeState()
+        state.accounts = [account("u1", "a@x.com")]
+        state.activeID = "u1"
+        state.credentials = testCredentials()
+        let stamp = Date().addingTimeInterval(-30)
+        state.lastFetch = (id: "u1", at: stamp)
+        await state.refreshUsage()
+        // A request with the fake token would have ended in an error and a new stamp.
+        #expect(state.error == nil)
+        #expect(state.lastFetch?.at == stamp)
+        #expect(!state.isLoading)
         state.wipeAllState()
     }
 

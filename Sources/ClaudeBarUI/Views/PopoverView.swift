@@ -52,6 +52,11 @@ private extension AppState {
             sevenDay: WindowUsage(utilization: 0.65, resetsAt: Date().addingTimeInterval(86400 * 3)),
             sevenDaySonnet: WindowUsage(utilization: 0.30, resetsAt: Date().addingTimeInterval(86400 * 3)),
             sevenDayOpus: WindowUsage(utilization: 0.78, resetsAt: Date().addingTimeInterval(86400 * 3)),
+            additionalWindows: [AdditionalWindow(
+                key: "sevenDayFable", utilization: 0.37, resetsAt: Date().addingTimeInterval(86400 * 3),
+                explicitLabel: "Fable", isModelScoped: true,
+                usedPercentOfWeekly: 19, allowancePercentOfWeekly: 50
+            )],
             extraUsage: ExtraUsage(isEnabled: true, monthlyLimit: 200, usedCredits: 45, utilization: 0.225)
         )
         state.lastUpdated = Date()

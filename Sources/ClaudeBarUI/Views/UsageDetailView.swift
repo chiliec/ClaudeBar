@@ -148,14 +148,18 @@ struct UsageDetailView: View {
         VStack(alignment: .leading, spacing: 6) {
             let window = usage.fiveHour ?? usage.sevenDay
             let utilization = window.utilization
-            let color = UsageColor.forUtilization(utilization).swiftUIColor
+            let color = usage.headlineColor.swiftUIColor
 
             HStack {
                 Text(usage.fiveHour != nil ? "usage.fiveHourWindow" : "usage.sevenDayWindow", bundle: .module)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Spacer()
-                if let reset = window.resetsAt {
+                if let locked = Self.lockedText(window.lockedReason) {
+                    Text(verbatim: locked)
+                        .font(.subheadline)
+                        .foregroundStyle(.tertiary)
+                } else if let reset = window.resetsAt {
                     Text("usage.resetsIn \(ResetDuration.string(from: reset))", bundle: .module)
                         .font(.subheadline)
                         .foregroundStyle(.tertiary)
@@ -218,7 +222,7 @@ struct UsageDetailView: View {
                 Text("usage.sevenDayWindows", bundle: .module)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                slimBar(label: String(localized: "usage.total", bundle: .module), utilization: usage.sevenDay.utilization, resetDate: usage.sevenDay.resetsAt, color: .blue)
+                slimBar(label: String(localized: "usage.total", bundle: .module), utilization: usage.sevenDay.utilization, resetDate: usage.sevenDay.resetsAt, color: .blue, lockedReason: usage.sevenDay.lockedReason)
                 breakdownLine(usage)
             }
 
@@ -233,15 +237,22 @@ struct UsageDetailView: View {
                     utilization: window.utilization,
                     resetDate: window.resetsAt,
                     color: Self.windowColor(window, index: index),
-                    detail: Self.dollarDetail(window)
+                    detail: Self.dollarDetail(window),
+                    lockedReason: window.lockedReason
                 )
+                if let share = Self.shareText(window) {
+                    Text(verbatim: share)
+                        .font(.subheadline)
+                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
     }
 
-    private func slimBar(label: String, utilization: Double, resetDate: Date?, color: Color, detail: String? = nil) -> some View {
+    private func slimBar(label: String, utilization: Double, resetDate: Date?, color: Color, detail: String? = nil, lockedReason: String? = nil) -> some View {
         VStack(spacing: 3) {
             HStack {
                 Text(label)
@@ -253,7 +264,11 @@ struct UsageDetailView: View {
                         .font(.subheadline)
                         .foregroundStyle(.tertiary)
                 }
-                if let date = resetDate {
+                if let locked = Self.lockedText(lockedReason) {
+                    Text(verbatim: locked + " ·")
+                        .font(.subheadline)
+                        .foregroundStyle(.tertiary)
+                } else if let date = resetDate {
                     (Text("usage.resetsIn \(ResetDuration.string(from: date))", bundle: .module) + Text(verbatim: " ·"))
                         .font(.subheadline)
                         .foregroundStyle(.tertiary)
@@ -377,6 +392,21 @@ struct UsageDetailView: View {
     static func dollarDetail(_ window: AdditionalWindow) -> String? {
         guard let limit = window.limitDollars else { return nil }
         return "\(money(window.usedDollars ?? 0)) / \(money(limit))"
+    }
+
+    /// "Locked: Limit Reached" from the API's raw `locked_reason` (`limit_reached`).
+    /// The reason vocabulary is unpublished, so it is shown as sent, tidied up.
+    static func lockedText(_ reason: String?) -> String? {
+        guard let reason, !reason.isEmpty else { return nil }
+        let words = reason.split(separator: "_").map { $0.prefix(1).uppercased() + $0.dropFirst() }
+        return String(localized: "usage.locked \(words.joined(separator: " "))", bundle: .module)
+    }
+
+    /// "19% of your week · allowance 50%" for a model-scoped window the API
+    /// gave a weekly share for; `nil` otherwise.
+    static func shareText(_ window: AdditionalWindow) -> String? {
+        guard let used = window.usedPercentOfWeekly, let allowance = window.allowancePercentOfWeekly else { return nil }
+        return String(localized: "usage.weekShare \(Int(used.rounded())) \(Int(allowance.rounded()))", bundle: .module)
     }
 
     private static func money(_ value: Double) -> String {

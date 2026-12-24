@@ -402,4 +402,133 @@ struct UsageModelTests {
         let formatted = credits.formatted(locale: Locale(identifier: "en_US"))
         #expect(formatted.contains("12,345.67"))
     }
+
+    // MARK: - 2026-12 usage response additions
+
+    private func decode(_ json: String) throws -> UsageResponse {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(UsageResponse.self, from: Data(json.utf8))
+    }
+
+    /// The Ultra response captured 2026-12-23, trimmed. `SHARES` and the Fable
+    /// limit's severity are swapped per test.
+    static func ultraJSON(
+        shares: String = #"[{"limit_index": 1, "used_percent_of_weekly": 19, "allowance_percent_of_weekly": 50}]"#,
+        fableSeverity: String = "normal"
+    ) -> String {
+        """
+        {
+          "seven_day": { "utilization": 36.0, "resets_at": "2026-12-25T20:00:00+00:00", "locked_reason": null },
+          "limits": [
+            { "kind": "weekly_all", "group": "weekly", "percent": 36, "severity": "normal",
+              "resets_at": "2026-12-25T20:00:00+00:00", "scope": null, "is_active": false },
+            { "kind": "weekly_scoped", "group": "weekly", "percent": 37, "severity": "\(fableSeverity)",
+              "resets_at": "2026-12-25T20:00:00+00:00",
+              "scope": { "model": { "id": null, "display_name": "Fable" }, "surface": null },
+              "is_active": true, "scope_key": "fable" }
+          ],
+          "weekly_scoped_shares": \(shares),
+          "meter": { "show_from": 70.0, "warning": 75.0, "critical": 90.0 }
+        }
+        """
+    }
+
+    @Test func weeklyShareAttachesToItsScopedLimit() throws {
+        let usage = try decode(Self.ultraJSON())
+        let fable = try #require(usage.additionalWindows.first { $0.key == "sevenDayFable" })
+        #expect(fable.usedPercentOfWeekly == 19)
+        #expect(fable.allowancePercentOfWeekly == 50)
+    }
+
+    @Test func weeklyShareAbsentWhenApiOmitsIt() throws {
+        let usage = try decode(Self.ultraJSON(shares: "null"))
+        let fable = try #require(usage.additionalWindows.first { $0.key == "sevenDayFable" })
+        #expect(fable.usedPercentOfWeekly == nil)
+        #expect(fable.allowancePercentOfWeekly == nil)
+    }
+
+    @Test func weeklyShareWithBadIndexIsIgnored() throws {
+        // Index 7 is out of range; index 0 points at `weekly_all`, not a scoped limit.
+        let usage = try decode(Self.ultraJSON(shares: """
+            [{"limit_index": 7, "used_percent_of_weekly": 19, "allowance_percent_of_weekly": 50},
+             {"limit_index": 0, "used_percent_of_weekly": 19, "allowance_percent_of_weekly": 50}]
+            """))
+        #expect(usage.additionalWindows.contains { $0.key == "sevenDayFable" })
+        #expect(usage.additionalWindows.allSatisfy { $0.usedPercentOfWeekly == nil })
+    }
+
+    @Test func weeklyShareUsesOriginalLimitIndex() throws {
+        // A scoped limit with no display name is skipped, but still occupies index 1.
+        let usage = try decode("""
+        {
+          "seven_day": { "utilization": 36.0, "resets_at": null },
+          "limits": [
+            { "kind": "weekly_all", "percent": 36, "resets_at": null, "scope": null },
+            { "kind": "weekly_scoped", "percent": 5, "resets_at": null, "scope": { "model": { "id": null, "display_name": "" } } },
+            { "kind": "weekly_scoped", "percent": 37, "resets_at": null, "scope": { "model": { "id": null, "display_name": "Fable" } } }
+          ],
+          "weekly_scoped_shares": [{"limit_index": 2, "used_percent_of_weekly": 19.5, "allowance_percent_of_weekly": 50}]
+        }
+        """)
+        let fable = try #require(usage.additionalWindows.first { $0.key == "sevenDayFable" })
+        #expect(fable.usedPercentOfWeekly == 19.5)
+    }
+
+    @Test func severityMapsToColor() {
+        #expect(UsageColor.forSeverity("normal", utilization: 0.60) == .green)   // yellow by the old cut-offs
+        #expect(UsageColor.forSeverity("warning", utilization: 0.10) == .orange)
+        #expect(UsageColor.forSeverity("critical", utilization: 0.10) == .red)
+        #expect(UsageColor.forSeverity(nil, utilization: 0.60) == .yellow)       // fallback: old cut-offs
+        #expect(UsageColor.forSeverity("something_new", utilization: 0.95) == .red)
+    }
+
+    @Test func headlineSeverityFollowsTheWindowTheRingShows() throws {
+        // Ultra: no 5-hour window, so the ring shows the week — not the Fable limit.
+        let ultra = try decode(Self.ultraJSON(fableSeverity: "critical"))
+        #expect(ultra.headlineSeverity == "normal")
+        #expect(ultra.headlineColor == .green)
+
+        // Pro: the ring shows the 5-hour window, so the session limit decides.
+        let pro = try decode("""
+        {
+          "five_hour": { "utilization": 95.0, "resets_at": null },
+          "seven_day": { "utilization": 18.0, "resets_at": null },
+          "limits": [
+            { "kind": "session", "percent": 95, "severity": "critical", "resets_at": null, "scope": null, "is_active": true },
+            { "kind": "weekly_all", "percent": 18, "severity": "normal", "resets_at": null, "scope": null, "is_active": false }
+          ]
+        }
+        """)
+        #expect(pro.headlineSeverity == "critical")
+        #expect(pro.headlineColor == .red)
+    }
+
+    @Test func headlineColorFallsBackWithoutLimits() throws {
+        let usage = try decode(#"{"seven_day": {"utilization": 60.0, "resets_at": null}}"#)
+        #expect(usage.headlineSeverity == nil)
+        #expect(usage.headlineColor == .yellow)
+    }
+
+    @Test func lockedReasonDecodesOnWindows() throws {
+        let usage = try decode("""
+        {
+          "five_hour": { "utilization": 100.0, "resets_at": null, "locked_reason": "limit_reached" },
+          "seven_day": { "utilization": 18.0, "resets_at": null, "locked_reason": null },
+          "seven_day_opus": { "utilization": 100.0, "resets_at": null, "locked_reason": "limit_reached" }
+        }
+        """)
+        #expect(usage.fiveHour?.lockedReason == "limit_reached")
+        #expect(usage.sevenDay.lockedReason == nil)
+        #expect(usage.additionalWindows.first { $0.key == "sevenDayOpus" }?.lockedReason == "limit_reached")
+    }
+
+    @Test func malformedSeverityDoesNotDropTheLimits() throws {
+        // A reshaped `severity` must cost only the colour, never the model rows.
+        let usage = try decode(Self.ultraJSON().replacingOccurrences(of: #""severity": "normal""#, with: #""severity": 2"#))
+        let fable = try #require(usage.additionalWindows.first { $0.key == "sevenDayFable" })
+        #expect(fable.usedPercentOfWeekly == 19)
+        #expect(usage.headlineSeverity == nil)
+    }
 }
